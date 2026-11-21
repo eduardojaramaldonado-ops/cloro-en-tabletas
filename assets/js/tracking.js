@@ -180,14 +180,16 @@
     if(!/productos\//.test(href)) return;
 
     // Caja de producto o sidebar dentro de un artículo del blog
-    const promo = link.closest('.product-cta-box, .sidebar-product');
+    const promo = link.closest('.product-cta-box, .sidebar-product, .pack-guide');
     if(promo){
-      const title = promo.querySelector('.cta-text h4, .sp-title');
+      const guia = promo.classList.contains('pack-guide');
+      const title = guia ? null : promo.querySelector('.cta-text h4, .sp-title');
+      const itemName = guia ? link.getAttribute('data-name') : (title && title.textContent.trim());
       const slug = location.pathname.replace(/^\/|\/$/g, '');
       push('select_promotion', {
         promotion_name: slug,
-        creative_slot: promo.classList.contains('sidebar-product') ? 'sidebar' : 'caja_producto',
-        items: title ? [{ item_name: title.textContent.trim() }] : [],
+        creative_slot: guia ? 'guia_packs' : (promo.classList.contains('sidebar-product') ? 'sidebar' : 'caja_producto'),
+        items: itemName ? [{ item_name: itemName }] : [],
       });
       return;
     }
