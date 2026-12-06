@@ -976,7 +976,8 @@ function valor(id){
 function mensajeWhatsApp(d, despacho){
   const precio = n => window.CloroCart.formatPrice(n);
   const lineas = [
-    '*Nuevo pedido ' + d.pedido + '* (cloroentabletas.cl)',
+    '🛒 *NUEVO PEDIDO ' + d.pedido + ' · ' + precio(d.total) + '*',
+    'cloroentabletas.cl',
     '',
     '*Productos:*'
   ];
@@ -1233,36 +1234,34 @@ document.getElementById('checkoutForm').addEventListener('submit', function(e){
 
   medir('addPaymentInfo', window.CloroCart.getItems(), data.pago, data.cupon);
 
+  // Primero el pedido al servidor (correo a la tienda y al cliente + copia del pedido).
+  // sendBeacon lo entrega aunque el celular cambie a la app de WhatsApp o se cierre la página:
+  // antes se enviaba después de abrir WhatsApp y en móviles se perdía (pedido CT-44793474).
+  const copiaPedido = JSON.stringify({
+    pedido: data.pedido, nombre: data.nombre, apellido: data.apellido, email: data.email,
+    region: data.region, cupon: data.cupon, productos: data.productos,
+    telefono: valor('telefono'), rut: valor('rut'), direccion: valor('direccion'), depto: valor('depto'),
+    comuna: valor('comuna'), ciudad: valor('ciudad'), notas: valor('notas'), website: valor('website')
+  });
+  let enCola = false;
+  try {
+    enCola = !!(navigator.sendBeacon && navigator.sendBeacon('../api/pedido.php', new Blob([copiaPedido], { type: 'text/plain;charset=UTF-8' })));
+  } catch(e){}
+  if(!enCola){
+    try {
+      fetch('../api/pedido.php', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, keepalive: true, body: copiaPedido }).catch(() => {});
+      enCola = true;
+    } catch(e){}
+  }
+  data.correoEnviado = enCola;
+
   sessionStorage.setItem('cloroentabletas_pedido', JSON.stringify(data));
   window.CloroCart.clearCart();
 
-  // Abre WhatsApp con el pedido (gesto del usuario: no lo bloquea el navegador);
+  // Después WhatsApp con el pedido (gesto del usuario: no lo bloquea el navegador);
   // si no se abre, la página de gracias tiene el botón para enviarlo.
   window.open(WHATSAPP_PEDIDOS + '?text=' + encodeURIComponent(data.whatsapp), '_blank');
-
-  // Copia del pedido por correo al cliente y a la tienda. No bloquea la compra:
-  // se espera como máximo 2,5 s y luego se pasa a la página de gracias igual.
-  const boton = this.querySelector('[type="submit"]');
-  if(boton) boton.disabled = true;
-  const correo = fetch('../api/pedido.php', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    keepalive: true,
-    body: JSON.stringify({
-      pedido: data.pedido, nombre: data.nombre, apellido: data.apellido, email: data.email,
-      region: data.region, cupon: data.cupon, productos: data.productos,
-      telefono: valor('telefono'), rut: valor('rut'), direccion: valor('direccion'), depto: valor('depto'),
-      comuna: valor('comuna'), ciudad: valor('ciudad'), notas: valor('notas'), website: valor('website')
-    })
-  }).then(r => r.json()).catch(() => null);
-
-  Promise.race([correo, new Promise(r => setTimeout(r, 2500))]).then(res => {
-    if(res && res.cliente){
-      data.correoEnviado = true;
-      sessionStorage.setItem('cloroentabletas_pedido', JSON.stringify(data));
-    }
-    window.location.href = 'gracias/index.html';
-  });
+  window.location.href = 'gracias/index.html';
 });
 </script>
 

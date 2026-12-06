@@ -4,7 +4,8 @@
  *   - a la tienda (pedidos@cloroentabletas.cl), con los datos de despacho;
  *   - al cliente, con el detalle, el total y los datos para la transferencia.
  *
- * Recibe un POST con JSON desde checkout/index.html. Compatible con PHP 7.4+.
+ * Recibe un POST con JSON desde checkout/index.html (sendBeacon, text/plain). Compatible con PHP 7.4+.
+ * Guarda además una copia de cada pedido en ~/pedidos-cloro/pedidos.jsonl, FUERA de public_html.
  * Protecciones: solo POST, tamaño máximo, campo trampa, límite por IP,
  * validación estricta y total recalculado en el servidor.
  */
@@ -120,6 +121,29 @@ $despacho = [
     'Notas'     => texto($d['notas'] ?? '', 300),
 ];
 
+// ---------- Copia del pedido en el servidor ----------
+// Una línea JSON por pedido, fuera de public_html (sin acceso desde internet).
+// Se guarda antes de enviar los correos, para que el pedido quede aunque el correo falle.
+
+$dirPedidos = getenv('PEDIDOS_DIR') ?: dirname(__DIR__, 2) . '/pedidos-cloro';
+$registro = [
+    'fecha'     => (new DateTime('now', new DateTimeZone('America/Santiago')))->format('Y-m-d H:i:s'),
+    'pedido'    => $pedido,
+    'estado'    => 'pendiente de pago',
+    'total'     => $total,
+    'subtotal'  => $subtotal,
+    'descuento' => $descuento,
+    'cupon'     => $cupon,
+    'productos' => $productos,
+    'nombre'    => $nombre,
+    'email'     => $email,
+    'despacho'  => $despacho,
+];
+$copiaOk = false;
+if (is_dir($dirPedidos) || @mkdir($dirPedidos, 0700, true)) {
+    $copiaOk = (bool) @file_put_contents($dirPedidos . '/pedidos.jsonl', json_encode($registro, JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX);
+}
+
 // ---------- Contenido ----------
 
 $lineasTxt = [];
@@ -225,4 +249,4 @@ $okCliente = enviar($email, $asuntoCliente, $txtCliente, $htmlCliente, TIENDA_EM
 $envios[] = $ahora;
 @file_put_contents($archivoLimite, json_encode($envios));
 
-responder($okTienda || $okCliente ? 200 : 500, ['ok' => $okTienda && $okCliente, 'tienda' => $okTienda, 'cliente' => $okCliente, 'total' => $total]);
+responder($okTienda || $okCliente || $copiaOk ? 200 : 500, ['ok' => $okTienda && $okCliente, 'tienda' => $okTienda, 'cliente' => $okCliente, 'copia' => $copiaOk, 'total' => $total]);
