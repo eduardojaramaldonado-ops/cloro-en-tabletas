@@ -2642,3 +2642,15 @@ a.contacto-wa:hover{
   .pack-guide{ padding:20px 16px; }
   .pg-grid{ grid-template-columns:repeat(2, 1fr); gap:16px 10px; }
 }
+
+/* Tablas de los artículos (mismo estilo que la tabla de cloro) */
+.post-body .tabla-scroll{ overflow-x:auto; -webkit-overflow-scrolling:touch; margin:20px 0 10px; }
+.post-body .cloro-tabla{ width:100%; border-collapse:collapse; margin:0 0 20px; font-size:14px; }
+.post-body .cloro-tabla th, .post-body .cloro-tabla td{ padding:12px 14px; text-align:left; border-bottom:1px solid #e5e7eb; vertical-align:top; }
+.post-body .cloro-tabla th{ background:#0a78c2; color:#fff; font-weight:800; font-size:13px; text-transform:uppercase; letter-spacing:.5px; }
+.post-body .cloro-tabla tr:nth-child(even){ background:#f9fafb; }
+.post-body .cloro-tabla td:first-child{ font-weight:700; color:#0a3a5f; }
+@media(max-width:768px){
+  .post-body .cloro-tabla{ font-size:12px; }
+  .post-body .cloro-tabla th, .post-body .cloro-tabla td{ padding:8px 10px; }
+}
