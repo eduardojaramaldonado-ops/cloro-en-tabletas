@@ -4,7 +4,7 @@
 (function() {
   'use strict';
 
-  const NUMERO = '56992460216';
+  const NUMERO = '56995527804';
 
   function mensaje(){
     const producto = document.querySelector('.producto-detalle h1');

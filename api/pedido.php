@@ -15,7 +15,7 @@ header('X-Content-Type-Options: nosniff');
 
 const TIENDA_EMAIL  = 'pedidos@cloroentabletas.cl';
 const TIENDA_NOMBRE = 'Cloro en Tabletas';
-const WHATSAPP      = '56992460216';
+const WHATSAPP      = '56995527804';
 const MAX_POR_HORA  = 5;
 
 function responder($codigo, $datos) {
@@ -199,7 +199,7 @@ $seccion = function ($titulo, $html) {
 $asuntoCliente = 'Tu pedido ' . $pedido . ' en Cloro en Tabletas';
 $txtCliente = "Hola $nombre,\n\nGracias por tu compra. Recibimos tu pedido $pedido:\n\n$resumenTxt\n\n"
     . "Para confirmar tu pedido, transfiere el total a:\n$transferenciaTxt\n\n"
-    . "Y envíanos el comprobante por WhatsApp (+56 9 9246 0216) o respondiendo este correo.\n$waUrl\n\n"
+    . "Y envíanos el comprobante por WhatsApp (+56 9 9552 7804) o respondiendo este correo.\n$waUrl\n\n"
     . "Datos de despacho:\n$despachoTxt\n\nCloro en Tabletas · cloroentabletas.cl";
 $htmlCliente = plantilla('¡Gracias por tu compra, ' . e($nombre) . '!',
     '<p style="font-size:14px;line-height:1.6;margin:0 0 6px">Recibimos tu pedido <strong>' . $pedido . '</strong>. Este es el detalle:</p>'
