@@ -307,7 +307,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 </div></section>
 
 <section class="pv-sec"><div class="container">
-  <h2>Qué productos <span class="azul">buscamos</span></h2>
+  <h2>¿Qué producto <span class="azul">quieres vender?</span></h2>
   <p class="bajada">Productos útiles para quienes tienen piscina en casa y que complementen nuestro cloro en tabletas.</p>
   <div class="pv-carr" role="group" aria-label="Productos con demanda en Chile">
     <div class="pv-carr-top"><h3>¿Cuáles vendes tú? <span class="azul">Márcalos y seguimos</span></h3></div>
@@ -466,14 +466,14 @@ drawer.querySelectorAll('a').forEach(a => a.addEventListener('click', cerrarDraw
     function fin(){p.style.transition='none';p.appendChild(p.children[0]);p.style.transform='none';moviendo=false}
     if(!suave)return fin();
     moviendo=true;
-    p.style.transition='transform .6s ease';p.style.transform='translateX(-'+paso+'px)';
-    setTimeout(fin,640);
+    p.style.transition='transform .45s ease';p.style.transform='translateX(-'+paso+'px)';
+    setTimeout(fin,480);
   }
   // Pausa mientras el mouse o el teclado están sobre los productos, y unos segundos tras tocarlos
   setInterval(function(){
     if(moviendo||document.hidden||Date.now()<espera||(mouse&&vista.matches(':hover'))||vista.querySelector(':focus-visible'))return;
     avanzar();
-  },3000);
+  },1500);
   vista.addEventListener('pointerdown',function(e){if(e.pointerType!=='mouse')espera=Date.now()+4000},{passive:true});
   vista.addEventListener('focusout',function(){vista.scrollLeft=0});
 
