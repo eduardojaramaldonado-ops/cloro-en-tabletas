@@ -54,6 +54,50 @@ function correo($para, $asunto, $cuerpo, $cabeceras, $remitente) {
     }
 }
 
+// Plan B si mail() no está: entrega directa al servidor de correo del dominio, que está en
+// esta misma máquina. Las casillas @cloroentabletas.cl no exigen clave; las de afuera (el correo
+// del cliente) dependen de que el servidor permita enviarlas.
+// Devuelve '' si el servidor aceptó el mensaje, o el paso y el código donde falló.
+function entrega_directa($para, $asunto, $cuerpo, $cabeceras, $remitente) {
+    if (!function_exists('stream_socket_client')) return 'sin_sockets';
+    $falla = 'conexion';
+    foreach (['127.0.0.1', 'cloroentabletas.cl'] as $servidor) {
+        $s = null;
+        try {
+            $s = @stream_socket_client("tcp://$servidor:25", $n, $err, 4);
+            if (!$s) continue;
+            stream_set_timeout($s, 12);
+            $leer = function () use ($s) {
+                do { $r = fgets($s, 1000); } while ($r !== false && substr($r, 3, 1) === '-');
+                return (int) substr((string) $r, 0, 3);
+            };
+            $datos = 'Date: ' . date('r') . "\r\nMessage-ID: <" . bin2hex(random_bytes(12)) . "@cloroentabletas.cl>\r\n"
+                . "To: <$para>\r\nSubject: $asunto\r\n$cabeceras\r\n\r\n" . preg_replace('/^\./m', '..', $cuerpo);
+            $pasos = [
+                ['saludo', null, 220],
+                ['helo', 'EHLO cloroentabletas.cl', 250],
+                ['remitente', "MAIL FROM:<$remitente>", 250],
+                ['destino', "RCPT TO:<$para>", 250],
+                ['data', 'DATA', 354],
+                ['mensaje', $datos . "\r\n.", 250],
+            ];
+            $falla = '';
+            foreach ($pasos as [$paso, $orden, $esperado]) {
+                if ($orden !== null) fwrite($s, $orden . "\r\n");
+                $codigo = $leer();
+                if ($codigo !== $esperado) { $falla = $paso . '_' . $codigo; break; }
+            }
+            @fwrite($s, "QUIT\r\n");
+            @fclose($s);
+            if ($falla === '') return '';
+        } catch (Throwable $t) {
+            $falla = 'error';
+            if (is_resource($s)) @fclose($s);
+        }
+    }
+    return $falla;
+}
+
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     responder(405, ['ok' => false, 'error' => 'metodo']);
 }
@@ -233,7 +277,10 @@ $htmlTienda = plantilla('Nuevo pedido ' . $pedido,
 
 // ---------- Envío ----------
 
+$fallas = [];
+
 function enviar($para, $asunto, $txt, $html, $responderA) {
+    global $fallas;
     $limite = 'b' . bin2hex(random_bytes(8));
     $cabeceras = implode("\r\n", [
         'From: ' . mb_encode_mimeheader(TIENDA_NOMBRE, 'UTF-8') . ' <' . TIENDA_EMAIL . '>',
@@ -255,7 +302,9 @@ function enviar($para, $asunto, $txt, $html, $responderA) {
         $archivo = rtrim($volcado, '/\\') . '/' . preg_replace('/[^a-z0-9]+/i', '_', $para) . '.eml';
         return (bool) file_put_contents($archivo, "To: $para\r\nSubject: $asuntoCodificado\r\n$cabeceras\r\n\r\n$cuerpo");
     }
-    return correo($para, $asuntoCodificado, $cuerpo, $cabeceras, TIENDA_EMAIL);
+    if (correo($para, $asuntoCodificado, $cuerpo, $cabeceras, TIENDA_EMAIL)) return true;
+    $fallas[$para === TIENDA_EMAIL ? 'tienda' : 'cliente'] = $falla = entrega_directa($para, $asuntoCodificado, $cuerpo, $cabeceras, TIENDA_EMAIL);
+    return $falla === '';
 }
 
 $okTienda = enviar(TIENDA_EMAIL, $asuntoTienda, $txtTienda, $htmlTienda, $email);
@@ -264,4 +313,4 @@ $okCliente = enviar($email, $asuntoCliente, $txtCliente, $htmlCliente, TIENDA_EM
 $envios[] = $ahora;
 @file_put_contents($archivoLimite, json_encode($envios));
 
-responder($okTienda || $okCliente || $copiaOk ? 200 : 500, ['ok' => $okTienda && $okCliente, 'tienda' => $okTienda, 'cliente' => $okCliente, 'copia' => $copiaOk, 'total' => $total]);
+responder($okTienda || $okCliente || $copiaOk ? 200 : 500, ['ok' => $okTienda && $okCliente, 'tienda' => $okTienda, 'cliente' => $okCliente, 'copia' => $copiaOk, 'total' => $total, 'fallas' => array_filter($fallas)]);
