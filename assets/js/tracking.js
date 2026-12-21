@@ -68,6 +68,7 @@
     ['#productosTrack .producto-card:not([aria-hidden="true"])', 'Productos destacados'],
     ['#mas-vendidos .otro-card', 'Más vendidos'],
     ['.productos-relacionados .catalogo-card', 'Relacionados'],
+    ['.gracias-productos .catalogo-card', 'Gracias formulario'],
   ];
 
   function pageLists(){

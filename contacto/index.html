@@ -365,13 +365,12 @@ drawer.querySelectorAll('a').forEach(a => a.addEventListener('click', cerrarDraw
       body: JSON.stringify({ nombre: nombre, email: email, telefono: val('cTelefono'), motivo: val('cMotivo'), mensaje: mensaje, website: val('cWebsite') })
     }).then(r => r.json().then(j => ({ status: r.status, j: j }))).then(res => {
       if(res.j && res.j.ok){
-        estado.classList.add('ok');
-        estado.textContent = '¡Gracias, ' + nombre + '! Recibimos tu mensaje y te responderemos a ' + email + '.';
-        // Guardado en el servidor, pero sin aviso por correo: se ofrece WhatsApp
-        if(res.j.correo === false) estado.insertAdjacentHTML('beforeend', ' Para una respuesta más rápida, escríbenos por <a href="' + WA + '" target="_blank" rel="noopener">WhatsApp</a>.');
-        form.reset();
-        window.dataLayer = window.dataLayer || [];
-        window.dataLayer.push({ event: 'generate_lead', lead_type: motivo || 'formulario' });
+        // La página de gracias registra el contacto (generate_lead); si no se puede guardar, se registra aquí
+        const destino='gracias/';
+        try{sessionStorage.setItem('cloro_lead',JSON.stringify({tipo:motivo || 'formulario',nombre:nombre}))}
+        catch(e){window.dataLayer=window.dataLayer||[];window.dataLayer.push({event:'generate_lead',lead_type:motivo || 'formulario'})}
+        form.reset();estado.textContent='';
+        window.location.href=destino;
       } else {
         throw new Error(res.status === 429 ? 'limite' : 'error');
       }

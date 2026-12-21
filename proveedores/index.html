@@ -447,9 +447,12 @@ drawer.querySelectorAll('a').forEach(a => a.addEventListener('click', cerrarDraw
     fetch('../api/contacto.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:nombre,email:email,telefono:telefono,motivo:'Quiero ser proveedor',mensaje:mensaje,website:val('pWebsite')})})
     .then(r=>r.json().then(j=>({status:r.status,j:j}))).then(res=>{
       if(!(res.j&&res.j.ok))throw new Error(res.status===429?'limite':'error');
-      estado.classList.add('ok');estado.textContent='¡Gracias, '+nombre+'! Recibimos tu postulación y te responderemos a '+email+'.';form.reset();
-      if(res.j.correo===false)estado.insertAdjacentHTML('beforeend',' Para una respuesta más rápida, escríbenos por <a href="https://wa.me/56995527804?text=Hola%2C%20vendo%20productos%20para%20piscinas%20y%20quiero%20ser%20proveedor%20de%20Cloro%20en%20Tabletas." target="_blank" rel="noopener">WhatsApp</a>.');
-      window.dataLayer=window.dataLayer||[];window.dataLayer.push({event:'generate_lead',lead_type:'Proveedor'});
+      // La página de gracias registra el contacto (generate_lead); si no se puede guardar, se registra aquí
+      const destino='../contacto/gracias/?tipo=proveedor';
+      try{sessionStorage.setItem('cloro_lead',JSON.stringify({tipo:'Proveedor',nombre:nombre}))}
+      catch(e){window.dataLayer=window.dataLayer||[];window.dataLayer.push({event:'generate_lead',lead_type:'Proveedor'})}
+      form.reset();estado.textContent='';
+      window.location.href=destino;
     }).catch(err=>{
       estado.classList.add('error');
       estado.innerHTML=(err.message==='limite'?'Enviaste varios mensajes seguidos. ':'No pudimos enviar tu postulación. ')+'Escríbenos por <a href="https://wa.me/56995527804?text=Hola%2C%20vendo%20productos%20para%20piscinas%20y%20quiero%20ser%20proveedor%20de%20Cloro%20en%20Tabletas." target="_blank" rel="noopener">WhatsApp</a>.';
