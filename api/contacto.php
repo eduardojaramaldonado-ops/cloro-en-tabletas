@@ -13,7 +13,7 @@ header('X-Content-Type-Options: nosniff');
 const DESTINO   = 'contacto@cloroentabletas.cl';
 const REMITENTE = 'pedidos@cloroentabletas.cl';   // casilla existente del dominio
 const MAX_POR_HORA = 5;
-const MOTIVOS = ['Cotización', 'Consulta sobre un producto', 'Estado de mi pedido', 'Ventas por mayor', 'Otro'];
+const MOTIVOS = ['Cotización', 'Consulta sobre un producto', 'Estado de mi pedido', 'Ventas por mayor', 'Quiero ser proveedor', 'Otro'];
 
 function responder($codigo, $datos) {
     http_response_code($codigo);
