@@ -39,6 +39,21 @@ function pesos($n) {
 
 // ---------- Entrada ----------
 
+// El hosting puede desactivar funciones de PHP (mail, getenv). Llamar a una función
+// desactivada corta el script con error 500: por eso se comprueba antes de usarla.
+function entorno($nombre) {
+    return function_exists('getenv') ? (string) getenv($nombre) : '';
+}
+
+function correo($para, $asunto, $cuerpo, $cabeceras, $remitente) {
+    if (!function_exists('mail')) return false;
+    try {
+        return (bool) @mail($para, $asunto, $cuerpo, $cabeceras, '-f' . $remitente);
+    } catch (Throwable $t) {
+        return false;
+    }
+}
+
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     responder(405, ['ok' => false, 'error' => 'metodo']);
 }
@@ -125,7 +140,7 @@ $despacho = [
 // Una línea JSON por pedido, fuera de public_html (sin acceso desde internet).
 // Se guarda antes de enviar los correos, para que el pedido quede aunque el correo falle.
 
-$dirPedidos = getenv('PEDIDOS_DIR') ?: dirname(__DIR__, 2) . '/pedidos-cloro';
+$dirPedidos = entorno('PEDIDOS_DIR') ?: dirname(__DIR__, 2) . '/pedidos-cloro';
 $registro = [
     'fecha'     => (new DateTime('now', new DateTimeZone('America/Santiago')))->format('Y-m-d H:i:s'),
     'pedido'    => $pedido,
@@ -235,12 +250,12 @@ function enviar($para, $asunto, $txt, $html, $responderA) {
     $asuntoCodificado = mb_encode_mimeheader($asunto, 'UTF-8', 'B');
 
     // Prueba local: si existe la variable, se guardan los correos en archivos en vez de enviarlos
-    $volcado = getenv('PEDIDOS_MAIL_DUMP');
+    $volcado = entorno('PEDIDOS_MAIL_DUMP');
     if ($volcado) {
         $archivo = rtrim($volcado, '/\\') . '/' . preg_replace('/[^a-z0-9]+/i', '_', $para) . '.eml';
         return (bool) file_put_contents($archivo, "To: $para\r\nSubject: $asuntoCodificado\r\n$cabeceras\r\n\r\n$cuerpo");
     }
-    return mail($para, $asuntoCodificado, $cuerpo, $cabeceras, '-f' . TIENDA_EMAIL);
+    return correo($para, $asuntoCodificado, $cuerpo, $cabeceras, TIENDA_EMAIL);
 }
 
 $okTienda = enviar(TIENDA_EMAIL, $asuntoTienda, $txtTienda, $htmlTienda, $email);

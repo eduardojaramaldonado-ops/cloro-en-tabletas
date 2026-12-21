@@ -2,6 +2,8 @@
 /**
  * Formulario de /contacto/: envía el mensaje a contacto@cloroentabletas.cl
  * con Reply-To del visitante, para responderle directamente.
+ * Antes guarda una copia en ~/pedidos-cloro/contactos.jsonl, FUERA de public_html,
+ * para que el mensaje no se pierda si el correo falla.
  *
  * Compatible con PHP 7.4+. Protecciones: solo POST, tamaño máximo, campo
  * trampa, límite por IP, validación estricta y texto escapado.
@@ -28,6 +30,21 @@ function linea($valor, $max) {
 
 function e($v) {
     return htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+}
+
+// El hosting puede desactivar funciones de PHP (mail, getenv). Llamar a una función
+// desactivada corta el script con error 500: por eso se comprueba antes de usarla.
+function entorno($nombre) {
+    return function_exists('getenv') ? (string) getenv($nombre) : '';
+}
+
+function correo($para, $asunto, $cuerpo, $cabeceras, $remitente) {
+    if (!function_exists('mail')) return false;
+    try {
+        return (bool) @mail($para, $asunto, $cuerpo, $cabeceras, '-f' . $remitente);
+    } catch (Throwable $t) {
+        return false;
+    }
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
@@ -64,6 +81,21 @@ if ($nombre === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || !in_array($m
     responder(422, ['ok' => false, 'error' => 'datos']);
 }
 
+// Copia en el servidor: una línea JSON por mensaje, fuera de public_html.
+// Se guarda antes de enviar el correo, para que quede aunque el correo falle.
+$copiaOk = false;
+$dirCopias = entorno('PEDIDOS_DIR') ?: dirname(__DIR__, 2) . '/pedidos-cloro';
+if (is_dir($dirCopias) || @mkdir($dirCopias, 0700, true)) {
+    $copiaOk = (bool) @file_put_contents($dirCopias . '/contactos.jsonl', json_encode([
+        'fecha'    => (new DateTime('now', new DateTimeZone('America/Santiago')))->format('Y-m-d H:i:s'),
+        'motivo'   => $motivo,
+        'nombre'   => $nombre,
+        'email'    => $email,
+        'telefono' => $telefono,
+        'mensaje'  => $mensaje,
+    ], JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX);
+}
+
 // Contenido
 $asunto = 'Contacto web: ' . $motivo . ' - ' . $nombre;
 $txt = "Nuevo mensaje desde el formulario de contacto de cloroentabletas.cl\n\n"
@@ -98,14 +130,14 @@ $cuerpo = "--$limite\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Trans
 $asuntoCodificado = mb_encode_mimeheader($asunto, 'UTF-8', 'B');
 
 // Prueba local: si existe la variable, el correo se guarda en un archivo en vez de enviarse
-$volcado = getenv('PEDIDOS_MAIL_DUMP');
+$volcado = entorno('PEDIDOS_MAIL_DUMP');
 if ($volcado) {
     $ok = (bool) file_put_contents(rtrim($volcado, '/\\') . '/contacto.eml', "To: " . DESTINO . "\r\nSubject: $asuntoCodificado\r\n$cabeceras\r\n\r\n$cuerpo");
 } else {
-    $ok = mail(DESTINO, $asuntoCodificado, $cuerpo, $cabeceras, '-f' . REMITENTE);
+    $ok = correo(DESTINO, $asuntoCodificado, $cuerpo, $cabeceras, REMITENTE);
 }
 
 $envios[] = $ahora;
 @file_put_contents($archivoLimite, json_encode($envios));
 
-responder($ok ? 200 : 500, ['ok' => $ok]);
+responder($ok || $copiaOk ? 200 : 500, ['ok' => $ok || $copiaOk, 'correo' => $ok, 'copia' => $copiaOk]);
